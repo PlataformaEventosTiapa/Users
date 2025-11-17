@@ -1,0 +1,22 @@
+# --- Compilación ---
+[Bb]in/
+[Oo]bj/
+
+# --- Visual Studio ---
+.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# --- Seguridad ---
+appsettings.Development.json
+appsettings.Local.json
+.env
+
+# --- Tests ---
+TestResults/
+
+# --- Sistema Operativo ---
+.DS_Store
+Thumbs.db
