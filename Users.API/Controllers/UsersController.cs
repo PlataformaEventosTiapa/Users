@@ -20,6 +20,13 @@ public class UsersController : ControllerBase
         _logger = logger;
     }
 
+    private string? GetKeycloakId()
+    {
+        return User.FindFirst("sub")?.Value
+               ?? User.FindFirst("http://schemas.xmlsoap.org/ws/2005/05/identity/claims/nameidentifier")?.Value
+               ?? User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+    }
+
     /// <summary>
     /// Obtener todos los usuarios (Admin)
     /// </summary>
@@ -49,61 +56,136 @@ public class UsersController : ControllerBase
         return Ok(user);
     }
 
-    /// <summary>
-    /// Obtener perfil del usuario actual
-    /// </summary>
-    [HttpGet("me")]
-    [Authorize]
-    [ProducesResponseType(StatusCodes.Status200OK)]
-    public async Task<ActionResult<UserDto>> GetCurrentUser()
+ /// <summary>
+/// Obtener perfil del usuario actual
+/// </summary>
+[HttpGet("me")]
+[Authorize]
+[ProducesResponseType(StatusCodes.Status200OK)]
+public async Task<ActionResult<UserDto>> GetCurrentUser()
+{
+    try
     {
-        var keycloakId = User.FindFirst("sub")?.Value;
+        // 🔍 LOG 1: Verificar que el usuario esté autenticado
+        Console.WriteLine("═══════════════════════════════════════");
+        Console.WriteLine("🔍 GetCurrentUser - INICIO");
+        Console.WriteLine($"✅ User.Identity.IsAuthenticated: {User.Identity?.IsAuthenticated}");
+        Console.WriteLine($"✅ User.Identity.Name: {User.Identity?.Name}");
+        
+        // 🔍 LOG 2: Mostrar todos los claims
+        Console.WriteLine("📋 Claims disponibles:");
+        foreach (var claim in User.Claims)
+        {
+            Console.WriteLine($"  - {claim.Type}: {claim.Value}");
+        }
+        
+        // ✅ CORRECCIÓN: Buscar en AMBOS lugares donde puede estar el 'sub'
+        var keycloakId = User.FindFirst("sub")?.Value 
+                      ?? User.FindFirst("http://schemas.xmlsoap.org/ws/2005/05/identity/claims/nameidentifier")?.Value
+                      ?? User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+        
+        Console.WriteLine($"🆔 KeycloakId encontrado: {keycloakId}");
         
         if (string.IsNullOrEmpty(keycloakId))
-            return Unauthorized();
+        {
+            Console.WriteLine("❌ ERROR: No se encontró el claim 'sub' en ningún formato");
+            Console.WriteLine("═══════════════════════════════════════");
+            return Unauthorized(new { message = "Token inválido: falta el identificador de usuario" });
+        }
 
-        var user = await _mediator.Send(new GetCurrentUserQuery(keycloakId));
+        // 🔍 LOG 4: Buscar usuario en la base de datos
+        Console.WriteLine($"🔎 Buscando usuario con KeycloakId: {keycloakId}");
+        var query = new GetCurrentUserQuery(keycloakId);
+        var user = await _mediator.Send(query);
         
         if (user == null)
+        {
+            Console.WriteLine($"❌ ERROR: Usuario no encontrado en BD con KeycloakId: {keycloakId}");
+            Console.WriteLine("═══════════════════════════════════════");
             return NotFound(new { message = "Usuario no encontrado" });
-        
+        }
+
+        Console.WriteLine($"✅ Usuario encontrado: {user.Username}");
+        Console.WriteLine("═══════════════════════════════════════");
         return Ok(user);
     }
-
-    /// <summary>
-    /// Actualizar perfil del usuario
-    /// </summary>
-    [HttpPut("{id}")]
-    [Authorize]
-    [ProducesResponseType(StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    public async Task<ActionResult<UserDto>> UpdateUserProfile(
-        Guid id, 
-        [FromBody] UpdateUserProfileDto dto)
+    catch (Exception ex)
     {
-        var keycloakId = User.FindFirst("sub")?.Value;
-        var isAdmin = User.IsInRole("Administrador");
-        
-        // Solo el propio usuario o un admin puede actualizar
-        var targetUser = await _mediator.Send(new GetUserByIdQuery(id));
-        
-        if (targetUser == null)
-            return NotFound(new { message = "Usuario no encontrado" });
-        
-        if (targetUser.KeycloakId != keycloakId && !isAdmin)
-            return Forbid();
-
-        var command = new UpdateUserProfileCommand(
-            id,
-            dto.FirstName,
-            dto.LastName,
-            dto.PhoneNumber,
-            dto.Bio
-        );
-
-        var updatedUser = await _mediator.Send(command);
-        return Ok(updatedUser);
+        Console.WriteLine($"❌ EXCEPCIÓN en GetCurrentUser: {ex.Message}");
+        Console.WriteLine($"❌ StackTrace: {ex.StackTrace}");
+        Console.WriteLine("═══════════════════════════════════════");
+        return StatusCode(500, new { message = "Error interno del servidor", error = ex.Message });
     }
+}
+   // src/Users.API/Controllers/UsersController.cs
+/// <summary>
+/// Actualizar perfil del usuario
+/// </summary>
+[HttpPut("{id}")]
+[Authorize]
+[ProducesResponseType(StatusCodes.Status200OK)]
+[ProducesResponseType(StatusCodes.Status403Forbidden)]
+public async Task<ActionResult<UserDto>> UpdateUserProfile(
+    Guid id, 
+    [FromBody] UpdateUserProfileDto dto)
+{
+    Console.WriteLine("═══════════════════════════════════════");
+    Console.WriteLine("🔄 UpdateUserProfile - INICIO");
+    Console.WriteLine($"📝 Target User ID: {id}");
+    Console.WriteLine($"📝 Data: {System.Text.Json.JsonSerializer.Serialize(dto)}");
+    
+    // Obtener KeycloakId del token
+    var keycloakId = User.FindFirst("sub")?.Value
+                  ?? User.FindFirst("http://schemas.xmlsoap.org/ws/2005/05/identity/claims/nameidentifier")?.Value
+                  ?? User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+    
+    Console.WriteLine($"🔑 KeycloakId from token: {keycloakId}");
+    
+    var isAdmin = User.IsInRole("Administrador");
+    Console.WriteLine($"👑 Es Admin: {isAdmin}");
+    
+    // Buscar el usuario objetivo
+    var targetUser = await _mediator.Send(new GetUserByIdQuery(id));
+    
+    if (targetUser == null)
+    {
+        Console.WriteLine("❌ Usuario no encontrado");
+        Console.WriteLine("═══════════════════════════════════════");
+        return NotFound(new { message = "Usuario no encontrado" });
+    }
+    
+    Console.WriteLine($"✅ Usuario encontrado: {targetUser.Username}");
+    Console.WriteLine($"🔑 Target KeycloakId: {targetUser.KeycloakId}");
+    
+    // Solo el propio usuario o un admin puede actualizar
+    if (targetUser.KeycloakId != keycloakId && !isAdmin)
+    {
+        Console.WriteLine("❌ FORBIDDEN: El usuario no tiene permisos");
+        Console.WriteLine($"   - Token KeycloakId: {keycloakId}");
+        Console.WriteLine($"   - Target KeycloakId: {targetUser.KeycloakId}");
+        Console.WriteLine($"   - Match: {targetUser.KeycloakId == keycloakId}");
+        Console.WriteLine($"   - Is Admin: {isAdmin}");
+        Console.WriteLine("═══════════════════════════════════════");
+        return Forbid();
+    }
+
+    Console.WriteLine("✅ Permisos verificados correctamente");
+
+    var command = new UpdateUserProfileCommand(
+        id,
+        dto.FirstName,
+        dto.LastName,
+        dto.PhoneNumber,
+        dto.Bio
+    );
+
+    var updatedUser = await _mediator.Send(command);
+    
+    Console.WriteLine("✅ Perfil actualizado exitosamente");
+    Console.WriteLine("═══════════════════════════════════════");
+    
+    return Ok(updatedUser);
+}
 
     /// <summary>
     /// Cambiar roles de un usuario (Solo Admin)
@@ -178,7 +260,7 @@ public class UsersController : ControllerBase
         return Ok(preferences);
     }
 
-    /// <summary>
+   /// <summary>
     /// Actualizar preferencias del usuario
     /// </summary>
     [HttpPut("{id}/preferences")]
@@ -189,16 +271,46 @@ public class UsersController : ControllerBase
         Guid id,
         [FromBody] UpdatePreferencesDto dto)
     {
-        var keycloakId = User.FindFirst("sub")?.Value;
+        Console.WriteLine("═══════════════════════════════════════");
+        Console.WriteLine("🔄 UpdateUserPreferences - INICIO");
+        Console.WriteLine($"🔍 Target User ID: {id}");
+        
+        // ✅ CORREGIR: Obtener KeycloakId del token correctamente
+        var keycloakId = User.FindFirst("sub")?.Value 
+                      ?? User.FindFirst("http://schemas.xmlsoap.org/ws/2005/05/identity/claims/nameidentifier")?.Value
+                      ?? User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+        
+        Console.WriteLine($"🔑 KeycloakId from token: {keycloakId}");
+        
+        var isAdmin = User.IsInRole("Administrador");
+        Console.WriteLine($"👑 Es Admin: {isAdmin}");
+        
         var userQuery = new GetUserByIdQuery(id);
         var user = await _mediator.Send(userQuery);
         
         if (user == null)
+        {
+            Console.WriteLine("❌ Usuario no encontrado");
+            Console.WriteLine("═══════════════════════════════════════");
             return NotFound(new { message = "Usuario no encontrado" });
+        }
+        
+        Console.WriteLine($"✅ Usuario encontrado: {user.Username}");
+        Console.WriteLine($"🔑 Target KeycloakId: {user.KeycloakId}");
         
         // Solo el propio usuario o un admin puede actualizar
-        if (user.KeycloakId != keycloakId && !User.IsInRole("Administrador"))
+        if (user.KeycloakId != keycloakId && !isAdmin)
+        {
+            Console.WriteLine("❌ FORBIDDEN: El usuario no tiene permisos");
+            Console.WriteLine($"   - Token KeycloakId: {keycloakId}");
+            Console.WriteLine($"   - Target KeycloakId: {user.KeycloakId}");
+            Console.WriteLine($"   - Match: {user.KeycloakId == keycloakId}");
+            Console.WriteLine($"   - Is Admin: {isAdmin}");
+            Console.WriteLine("═══════════════════════════════════════");
             return Forbid();
+        }
+
+        Console.WriteLine("✅ Permisos verificados correctamente");
 
         var command = new UpdateUserPreferencesCommand(
             id,
@@ -211,10 +323,12 @@ public class UsersController : ControllerBase
         );
 
         await _mediator.Send(command);
+        
+        Console.WriteLine("✅ Preferencias actualizadas exitosamente");
+        Console.WriteLine("═══════════════════════════════════════");
+        
         return Ok(new { message = "Preferencias actualizadas exitosamente" });
     }
-
-    
     //  ENDPOINTS DE HISTORIAL DE ACTIVIDAD
     
     
@@ -230,7 +344,7 @@ public class UsersController : ControllerBase
         [FromQuery] int pageNumber = 1,
         [FromQuery] int pageSize = 50)
     {
-        var keycloakId = User.FindFirst("sub")?.Value;
+        var keycloakId = GetKeycloakId();
         var isAdmin = User.IsInRole("Administrador");
         
         var user = await _mediator.Send(new GetUserByIdQuery(id));
@@ -287,7 +401,7 @@ public class UsersController : ControllerBase
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<ActionResult<List<UserAddressDto>>> GetUserAddresses(Guid id)
     {
-        var keycloakId = User.FindFirst("sub")?.Value;
+        var keycloakId = GetKeycloakId();
         var isAdmin = User.IsInRole("Administrador");
         
         var user = await _mediator.Send(new GetUserByIdQuery(id));
@@ -316,7 +430,7 @@ public class UsersController : ControllerBase
         Guid id,
         [FromBody] CreateAddressDto dto)
     {
-        var keycloakId = User.FindFirst("sub")?.Value;
+        var keycloakId = GetKeycloakId();
         var isAdmin = User.IsInRole("Administrador");
         
         var user = await _mediator.Send(new GetUserByIdQuery(id));
@@ -357,7 +471,7 @@ public class UsersController : ControllerBase
         Guid id,
         Guid addressId)
     {
-        var keycloakId = User.FindFirst("sub")?.Value;
+        var keycloakId = GetKeycloakId();
         var isAdmin = User.IsInRole("Administrador");
         
         var user = await _mediator.Send(new GetUserByIdQuery(id));

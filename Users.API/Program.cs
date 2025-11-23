@@ -193,6 +193,6 @@ app.MapGet("/health", () => Results.Ok(new
     timestamp = DateTime.UtcNow
 })).WithTags("Health");
 
-Log.Information("🚀 Users API iniciada en puerto 5242");
+Log.Information(" Users API iniciada en puerto 5242");
 
 app.Run();

@@ -1,0 +1,83 @@
+Summary
+  Generated on: 22/11/2025 - 7:53:00 p. m.
+  Coverage date: 22/11/2025 - 7:50:42 p. m.
+  Parser: Cobertura
+  Assemblies: 3
+  Classes: 57
+  Files: 53
+  Line coverage: 98.5%
+  Covered lines: 960
+  Uncovered lines: 14
+  Coverable lines: 974
+  Total lines: 1771
+  Branch coverage: 91.2% (73 of 80)
+  Covered branches: 73
+  Total branches: 80
+  Method coverage: 97.2% (250 of 257)
+  Full method coverage: 96.1% (247 of 257)
+  Covered methods: 250
+  Fully covered methods: 247
+  Total methods: 257
+
+Users.Application                                                                      99.4%
+  Users.Application.Commands.ActivateUserCommand                                        100%
+  Users.Application.Commands.AddUserAddressCommand                                      100%
+  Users.Application.Commands.ChangeUserRoleCommand                                      100%
+  Users.Application.Commands.DeactivateUserCommand                                      100%
+  Users.Application.Commands.RegisterUserActivityCommand                                100%
+  Users.Application.Commands.RemoveUserAddressCommand                                   100%
+  Users.Application.Commands.UpdateUserPreferencesCommand                               100%
+  Users.Application.Commands.UpdateUserProfileCommand                                   100%
+  Users.Application.DTOs.UserActivityDto                                                100%
+  Users.Application.DTOs.UserAddressDto                                                 100%
+  Users.Application.DTOs.UserDto                                                        100%
+  Users.Application.DTOs.UserListDto                                                   77.7%
+  Users.Application.Handlers.ActivateUserCommandHandler                                 100%
+  Users.Application.Handlers.AddUserAddressCommandHandler                               100%
+  Users.Application.Handlers.DeactivateUserCommandHandler                               100%
+  Users.Application.Handlers.GetAllUsersQueryHandler                                    100%
+  Users.Application.Handlers.GetCurrentUserQueryHandler                                 100%
+  Users.Application.Handlers.GetUserAddressesQueryHandler                               100%
+  Users.Application.Handlers.GetUserByIdQueryHandler                                    100%
+  Users.Application.Handlers.GetUserHistoryQueryHandler                                 100%
+  Users.Application.Handlers.GetUserPreferencesQueryHandler                             100%
+  Users.Application.Handlers.RegisterUserActivityCommandHandler                         100%
+  Users.Application.Handlers.RemoveUserAddressCommandHandler                            100%
+  Users.Application.Handlers.UpdateUserPreferencesCommandHandler                        100%
+  Users.Application.Handlers.UpdateUserProfileCommandHandler                            100%
+  Users.Application.Mappers.UserMapper                                                  100%
+  Users.Application.Queries.GetAllUsersQuery                                            100%
+  Users.Application.Queries.GetCurrentUserQuery                                         100%
+  Users.Application.Queries.GetUserAddressesQuery                                       100%
+  Users.Application.Queries.GetUserByIdQuery                                            100%
+  Users.Application.Queries.GetUserHistoryQuery                                         100%
+  Users.Application.Queries.GetUserPreferencesQuery                                     100%
+  Users.Application.Validators.UpdateUserProfileCommandValidator                        100%
+
+Users.Domain                                                                           95.9%
+  Users.Domain.Common.DomainEvent                                                       100%
+  Users.Domain.Common.Entity<T>                                                        56.2%
+  Users.Domain.Common.ValueObject                                                      90.9%
+  Users.Domain.Entities.User                                                           98.6%
+  Users.Domain.Entities.UserActivity                                                   96.1%
+  Users.Domain.Entities.UserAddress                                                    97.3%
+  Users.Domain.Entities.UserPreferences                                                97.6%
+  Users.Domain.Events.UserActivatedEvent                                                100%
+  Users.Domain.Events.UserDeactivatedEvent                                              100%
+  Users.Domain.Events.UserProfileUpdatedEvent                                           100%
+  Users.Domain.Exceptions.DomainException                                               100%
+  Users.Domain.Exceptions.InvalidEmailException                                         100%
+  Users.Domain.Exceptions.InvalidPhoneNumberException                                   100%
+  Users.Domain.Exceptions.InvalidUsernameException                                      100%
+  Users.Domain.Exceptions.UserNotFoundException                                         100%
+  Users.Domain.ValueObjects.Email                                                       100%
+  Users.Domain.ValueObjects.PhoneNumber                                                 100%
+  Users.Domain.ValueObjects.Username                                                    100%
+
+Users.Infrastructure                                                                    100%
+  Users.Infrastructure.Persistence.PostgreSQL.Configurations.UserConfiguration          100%
+  Users.Infrastructure.Persistence.PostgreSQL.Repositories.UserActivityRepository       100%
+  Users.Infrastructure.Persistence.PostgreSQL.Repositories.UserAddressRepository        100%
+  Users.Infrastructure.Persistence.PostgreSQL.Repositories.UserPreferencesRepository    100%
+  Users.Infrastructure.Persistence.PostgreSQL.Repositories.UserRepository               100%
+  Users.Infrastructure.Persistence.PostgreSQL.UsersDbContext                            100%
