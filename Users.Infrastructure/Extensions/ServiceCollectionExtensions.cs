@@ -1,7 +1,9 @@
+// Users.Infrastructure/Extensions/ServiceCollectionExtensions.cs
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Users.Domain.Interfaces;
+using Users.Infrastructure.Keycloak;
 using Users.Infrastructure.Messaging.RabbitMQ;
 using Users.Infrastructure.Messaging.RabbitMQ.Configuration;
 using Users.Infrastructure.Persistence.PostgreSQL;
@@ -15,25 +17,23 @@ public static class ServiceCollectionExtensions
         this IServiceCollection services,
         IConfiguration configuration)
     {
-       
         //  POSTGRESQL
-      
         services.AddDbContext<UsersDbContext>(options =>
             options.UseNpgsql(
                 configuration.GetConnectionString("UsersDatabase"),
                 b => b.MigrationsAssembly(typeof(UsersDbContext).Assembly.FullName)));
 
-        
         //  REPOSITORIES
-       
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<IUserPreferencesRepository, UserPreferencesRepository>();
         services.AddScoped<IUserActivityRepository, UserActivityRepository>();
-        services.AddScoped<IUserAddressRepository, UserAddressRepository>(); // ⬅️ NUEVO
+        services.AddScoped<IUserAddressRepository, UserAddressRepository>();
 
-        
+        //  KEYCLOAK SERVICE 
+        services.Configure<KeycloakSettings>(configuration.GetSection("Keycloak"));
+        services.AddHttpClient<IKeycloakService, KeycloakService>();
+
         //  RABBITMQ
-       
         services.Configure<RabbitMqSettings>(configuration.GetSection("RabbitMQ"));
         services.AddSingleton<IEventBus, RabbitMqEventBus>();
 
