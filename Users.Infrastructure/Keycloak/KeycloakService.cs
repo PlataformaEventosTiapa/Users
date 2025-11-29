@@ -1,4 +1,3 @@
-// Users.Infrastructure/Keycloak/KeycloakService.cs
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.Extensions.Options;
@@ -21,14 +20,11 @@ public class KeycloakService : IKeycloakService
     {
         var adminToken = await GetAdminTokenAsync(cancellationToken);
         
-        // 1 Obtener el rol de Keycloak por nombre
         var role = await GetRoleByNameAsync(roleName, adminToken, cancellationToken);
-        
-        if (role == null)
-            throw new Exception($"Rol '{roleName}' no encontrado en Keycloak");
+        if (role == null) throw new Exception($"Rol '{roleName}' no encontrado en Keycloak");
 
-        // 2 Asignar el rol al usuario
-        var assignRoleEndpoint = $"http://localhost:8080/admin/realms/{_settings.Realm}/users/{keycloakUserId}/role-mappings/realm";
+        // ✅ USAR AuthServerUrl DE CONFIGURACIÓN
+        var assignRoleEndpoint = $"{_settings.AuthServerUrl}/admin/realms/{_settings.Realm}/users/{keycloakUserId}/role-mappings/realm";
         
         var request = new HttpRequestMessage(HttpMethod.Post, assignRoleEndpoint)
         {
@@ -37,12 +33,7 @@ public class KeycloakService : IKeycloakService
         request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", adminToken);
 
         var response = await _httpClient.SendAsync(request, cancellationToken);
-        
-        if (!response.IsSuccessStatusCode)
-        {
-            var errorContent = await response.Content.ReadAsStringAsync(cancellationToken);
-            throw new Exception($"Error asignando rol: {response.StatusCode} - {errorContent}");
-        }
+        response.EnsureSuccessStatusCode();
     }
 
     public async Task RemoveRoleAsync(string keycloakUserId, string roleName, CancellationToken cancellationToken = default)
@@ -50,11 +41,9 @@ public class KeycloakService : IKeycloakService
         var adminToken = await GetAdminTokenAsync(cancellationToken);
         
         var role = await GetRoleByNameAsync(roleName, adminToken, cancellationToken);
-        
-        if (role == null)
-            throw new Exception($"Rol '{roleName}' no encontrado en Keycloak");
+        if (role == null) return;
 
-        var removeRoleEndpoint = $"http://localhost:8080/admin/realms/{_settings.Realm}/users/{keycloakUserId}/role-mappings/realm";
+        var removeRoleEndpoint = $"{_settings.AuthServerUrl}/admin/realms/{_settings.Realm}/users/{keycloakUserId}/role-mappings/realm";
         
         var request = new HttpRequestMessage(HttpMethod.Delete, removeRoleEndpoint)
         {
@@ -63,82 +52,71 @@ public class KeycloakService : IKeycloakService
         request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", adminToken);
 
         var response = await _httpClient.SendAsync(request, cancellationToken);
-        
-        if (!response.IsSuccessStatusCode)
-        {
-            var errorContent = await response.Content.ReadAsStringAsync(cancellationToken);
-            throw new Exception($"Error removiendo rol: {response.StatusCode} - {errorContent}");
-        }
+        response.EnsureSuccessStatusCode();
     }
 
     public async Task<List<string>> GetUserRolesAsync(string keycloakUserId, CancellationToken cancellationToken = default)
     {
         var adminToken = await GetAdminTokenAsync(cancellationToken);
+
+        var getRolesEndpoint = $"{_settings.AuthServerUrl}/admin/realms/{_settings.Realm}/users/{keycloakUserId}/role-mappings/realm";
         
-        var rolesEndpoint = $"http://localhost:8080/admin/realms/{_settings.Realm}/users/{keycloakUserId}/role-mappings/realm";
-        
-        var request = new HttpRequestMessage(HttpMethod.Get, rolesEndpoint);
+        var request = new HttpRequestMessage(HttpMethod.Get, getRolesEndpoint);
         request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", adminToken);
 
         var response = await _httpClient.SendAsync(request, cancellationToken);
         response.EnsureSuccessStatusCode();
 
         var roles = await response.Content.ReadFromJsonAsync<List<KeycloakRole>>(cancellationToken);
-        
         return roles?.Select(r => r.Name).ToList() ?? new List<string>();
     }
 
     public async Task EnableUserAsync(string keycloakUserId, CancellationToken cancellationToken = default)
     {
-        await UpdateUserEnabledStatusAsync(keycloakUserId, true, cancellationToken);
+        await UpdateUserStatusAsync(keycloakUserId, true, cancellationToken);
     }
 
     public async Task DisableUserAsync(string keycloakUserId, CancellationToken cancellationToken = default)
     {
-        await UpdateUserEnabledStatusAsync(keycloakUserId, false, cancellationToken);
+        await UpdateUserStatusAsync(keycloakUserId, false, cancellationToken);
     }
 
-    //  MÉTODOS PRIVADOS AUXILIARES
+    private async Task UpdateUserStatusAsync(string keycloakUserId, bool enabled, CancellationToken cancellationToken)
+    {
+        var adminToken = await GetAdminTokenAsync(cancellationToken);
+
+        var updateUserEndpoint = $"{_settings.AuthServerUrl}/admin/realms/{_settings.Realm}/users/{keycloakUserId}";
+        
+        var request = new HttpRequestMessage(HttpMethod.Put, updateUserEndpoint)
+        {
+            Content = JsonContent.Create(new { enabled = enabled })
+        };
+        request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", adminToken);
+
+        var response = await _httpClient.SendAsync(request, cancellationToken);
+        response.EnsureSuccessStatusCode();
+    }
 
     private async Task<KeycloakRole?> GetRoleByNameAsync(string roleName, string adminToken, CancellationToken cancellationToken)
     {
-        var rolesEndpoint = $"http://localhost:8080/admin/realms/{_settings.Realm}/roles";
+        var rolesEndpoint = $"{_settings.AuthServerUrl}/admin/realms/{_settings.Realm}/roles/{roleName}";
         
         var request = new HttpRequestMessage(HttpMethod.Get, rolesEndpoint);
         request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", adminToken);
 
         var response = await _httpClient.SendAsync(request, cancellationToken);
+
+        if (response.StatusCode == System.Net.HttpStatusCode.NotFound) return null;
+        
         response.EnsureSuccessStatusCode();
 
-        var roles = await response.Content.ReadFromJsonAsync<List<KeycloakRole>>(cancellationToken);
-        
-        return roles?.FirstOrDefault(r => r.Name.Equals(roleName, StringComparison.OrdinalIgnoreCase));
-    }
-
-    private async Task UpdateUserEnabledStatusAsync(string keycloakUserId, bool enabled, CancellationToken cancellationToken)
-    {
-        var adminToken = await GetAdminTokenAsync(cancellationToken);
-        
-        var updateUserEndpoint = $"http://localhost:8080/admin/realms/{_settings.Realm}/users/{keycloakUserId}";
-        
-        var request = new HttpRequestMessage(HttpMethod.Put, updateUserEndpoint)
-        {
-            Content = JsonContent.Create(new { enabled })
-        };
-        request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", adminToken);
-
-        var response = await _httpClient.SendAsync(request, cancellationToken);
-        
-        if (!response.IsSuccessStatusCode)
-        {
-            var errorContent = await response.Content.ReadAsStringAsync(cancellationToken);
-            throw new Exception($"Error actualizando estado del usuario: {response.StatusCode} - {errorContent}");
-        }
+        return await response.Content.ReadFromJsonAsync<KeycloakRole>(cancellationToken);
     }
 
     private async Task<string> GetAdminTokenAsync(CancellationToken cancellationToken)
     {
-        var tokenEndpoint = $"http://localhost:8080/realms/master/protocol/openid-connect/token";
+        // ✅ USAR AuthServerUrl DE CONFIGURACIÓN
+        var tokenEndpoint = $"{_settings.AuthServerUrl}/realms/master/protocol/openid-connect/token";
 
         var requestData = new Dictionary<string, string>
         {
@@ -161,8 +139,6 @@ public class KeycloakService : IKeycloakService
     }
 }
 
-//  CLASES AUXILIARES
-
 internal class KeycloakRole
 {
     public string Id { get; set; } = string.Empty;
@@ -184,6 +160,7 @@ internal class TokenResponse
 public class KeycloakSettings
 {
     public string Authority { get; set; } = string.Empty;
+    public string AuthServerUrl { get; set; } = string.Empty;
     public string Realm { get; set; } = string.Empty;
     public string ClientId { get; set; } = string.Empty;
     public string ClientSecret { get; set; } = string.Empty;

@@ -10,7 +10,7 @@ public class UsersDbContextFactory : IDesignTimeDbContextFactory<UsersDbContext>
         var optionsBuilder = new DbContextOptionsBuilder<UsersDbContext>();
         
         optionsBuilder.UseNpgsql(
-            "Host=localhost;Port=5434;Database=users_db;Username=postgres;Password=postgres123",
+            "Host=postgres-users;Port=5432;Database=users_db;Username=postgres;Password=postgres123",
             b => b.MigrationsAssembly("Users.Infrastructure")
         );
 
