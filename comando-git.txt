@@ -1,0 +1,15 @@
+cd "c:\Users\josue\OneDrive\Escritorio\Entrega1_DS\Gestion_Usuario\Users"
+
+if (-not (Test-Path .git)) { git init }
+
+# Rama feature
+git checkout -b feat/entrega-1 2>$null || git checkout feat/entrega-1
+
+# Agregar y Commit
+git add --all
+git commit -m "feat[#Users]: Gestión de perfiles de usuario para entrega 1" 2>$null || Write-Host "No hay cambios nuevos"
+
+# Remoto y Push
+git remote remove origin 2>$null
+git remote add origin https://github.com/PlataformaEventoDSCarreroTiapa/Users.git
+git push -u origin feat/entrega-1
