@@ -1,5 +1,6 @@
 using MediatR;
 using Users.Application.Commands;
+using Users.Application.Consumers;
 using Users.Application.DTOs;
 using Users.Application.Mappers;
 using Users.Domain.Events;
@@ -13,13 +14,16 @@ public class UpdateUserProfileCommandHandler
 {
     private readonly IUserRepository _userRepository;
     private readonly IEventBus _eventBus;
+    private readonly UserProfileUpdatedConsumer _activityConsumer;
 
     public UpdateUserProfileCommandHandler(
         IUserRepository userRepository,
-        IEventBus eventBus)
+        IEventBus eventBus,
+        UserProfileUpdatedConsumer activityConsumer)
     {
         _userRepository = userRepository;
         _eventBus = eventBus;
+        _activityConsumer = activityConsumer;
     }
 
     public async Task<UserDto> Handle(
@@ -42,14 +46,19 @@ public class UpdateUserProfileCommandHandler
         await _userRepository.UpdateAsync(user, cancellationToken);
 
         // Publicar evento
-        await _eventBus.PublishAsync(new UserProfileUpdatedEvent
+        var profileUpdatedEvent = new UserProfileUpdatedEvent
         {
             UserId = user.Id,
             Username = user.Username.Value,
             Email = user.Email.Value,
             FirstName = user.FirstName,
             LastName = user.LastName
-        }, cancellationToken);
+        };
+
+        await _eventBus.PublishAsync(profileUpdatedEvent, cancellationToken);
+
+        // Registrar actividad
+        await _activityConsumer.HandleAsync(profileUpdatedEvent, cancellationToken);
 
         return UserMapper.ToDto(user);
     }
