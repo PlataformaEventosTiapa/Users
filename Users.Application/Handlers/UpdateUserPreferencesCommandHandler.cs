@@ -2,6 +2,7 @@ using MediatR;
 using Users.Application.Commands;
 using Users.Domain.Entities;
 using Users.Domain.Interfaces;
+using Users.Domain.Events;
 
 namespace Users.Application.Handlers;
 
@@ -9,10 +10,17 @@ public class UpdateUserPreferencesCommandHandler
     : IRequestHandler<UpdateUserPreferencesCommand>
 {
     private readonly IUserPreferencesRepository _repository;
+    private readonly IUserActivityRepository _activityRepository;
+    private readonly IEventBus _eventBus;
 
-    public UpdateUserPreferencesCommandHandler(IUserPreferencesRepository repository)
+    public UpdateUserPreferencesCommandHandler(
+        IUserPreferencesRepository repository,
+        IUserActivityRepository activityRepository,
+        IEventBus eventBus)
     {
         _repository = repository;
+        _activityRepository = activityRepository;
+        _eventBus = eventBus;
     }
 
     public async Task Handle(
@@ -55,5 +63,31 @@ public class UpdateUserPreferencesCommandHandler
             preferences!.UpdateLanguage(request.PreferredLanguage);
 
         await _repository.UpdateAsync(preferences!, cancellationToken);
+
+        // Registrar actividad
+        var activity = UserActivity.Create(
+            userId: request.UserId,
+            activityType: "preferences_update",
+            description: "Preferencias de usuario actualizadas",
+            ipAddress: null,
+            userAgent: null
+        );
+        await _activityRepository.AddAsync(activity, cancellationToken);
+
+        // Publicar evento para que otros microservicios se enteren
+        Console.WriteLine($"📤 [Users API] Preparando evento para usuario {request.UserId}");
+        Console.WriteLine($"📤 [Users API] Categorías: {string.Join(", ", preferences!.FavoriteCategories)}");
+        
+        var preferenciasEvent = new UsuarioPreferenciasUpdatedEvent
+        {
+            UserId = request.UserId,
+            FavoriteCategories = preferences!.FavoriteCategories,
+            Interests = preferences.Interests,
+            UpdatedAt = DateTime.UtcNow
+        };
+        
+        Console.WriteLine($"📤 [Users API] Publicando evento a RabbitMQ...");
+        await _eventBus.PublishAsync(preferenciasEvent, cancellationToken);
+        Console.WriteLine($"✅ [Users API] Evento publicado exitosamente");
     }
 }

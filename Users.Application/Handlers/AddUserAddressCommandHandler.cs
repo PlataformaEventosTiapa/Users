@@ -11,13 +11,16 @@ public class AddUserAddressCommandHandler
 {
     private readonly IUserAddressRepository _addressRepository;
     private readonly IUserRepository _userRepository;
+    private readonly IUserActivityRepository _activityRepository;
 
     public AddUserAddressCommandHandler(
         IUserAddressRepository addressRepository,
-        IUserRepository userRepository)
+        IUserRepository userRepository,
+        IUserActivityRepository activityRepository)
     {
         _addressRepository = addressRepository;
         _userRepository = userRepository;
+        _activityRepository = activityRepository;
     }
 
     public async Task<UserAddressDto> Handle(
@@ -48,6 +51,16 @@ public class AddUserAddressCommandHandler
 
         // Guardar
         await _addressRepository.AddAsync(address, cancellationToken);
+
+        // Registrar actividad
+        var activity = UserActivity.Create(
+            userId: request.UserId,
+            activityType: "address_added",
+            description: $"Nueva dirección agregada: {address.City}, {address.Country}",
+            ipAddress: null,
+            userAgent: null
+        );
+        await _activityRepository.AddAsync(activity, cancellationToken);
 
         return new UserAddressDto(
             address.Id,

@@ -41,7 +41,11 @@ public class RabbitMqEventBus : IEventBus, IDisposable
         where TEvent : DomainEvent
     {
         var eventName = @event.GetType().Name;
+        Console.WriteLine($"🔔 [RabbitMQ] Publicando evento: {eventName}");
+        
         var message = JsonSerializer.Serialize(@event);
+        Console.WriteLine($"🔔 [RabbitMQ] Mensaje serializado: {message.Substring(0, Math.Min(100, message.Length))}...");
+        
         var body = Encoding.UTF8.GetBytes(message);
 
         var properties = new BasicProperties
@@ -59,6 +63,8 @@ public class RabbitMqEventBus : IEventBus, IDisposable
             body: body,
             cancellationToken: cancellationToken
         );
+        
+        Console.WriteLine($"✅ [RabbitMQ] Evento {eventName} publicado a exchange: {_settings.ExchangeName}");
     }
 
     public void Dispose()

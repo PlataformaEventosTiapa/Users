@@ -2,6 +2,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Users.Application.Consumers;
 using Users.Domain.Interfaces;
 using Users.Infrastructure.Keycloak;
 using Users.Infrastructure.Messaging.RabbitMQ;
@@ -28,6 +29,9 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IUserPreferencesRepository, UserPreferencesRepository>();
         services.AddScoped<IUserActivityRepository, UserActivityRepository>();
         services.AddScoped<IUserAddressRepository, UserAddressRepository>();
+
+        //  APPLICATION CONSUMERS
+        services.AddScoped<UserProfileUpdatedConsumer>();
 
         //  KEYCLOAK SERVICE 
         services.Configure<KeycloakSettings>(configuration.GetSection("Keycloak"));
